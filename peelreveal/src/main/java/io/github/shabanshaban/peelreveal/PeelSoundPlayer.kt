@@ -23,14 +23,13 @@ internal class PeelSoundPlayer(context: Context) {
     private var nextPolicyCheckMs = 0L
     private var audible = false
 
-    fun setActive(active: Boolean) {
-        if (active && bank == null) {
-            bank = SoundBank.acquire(appContext)
-        } else if (!active && bank != null) {
+    fun setActive(active: Boolean, resourceId: Int = R.raw.peel_rustle) {
+        if (bank != null && (!active || bank?.resourceId != resourceId)) {
             stop()
             bank?.let { SoundBank.release(it) }
             bank = null
         }
+        if (active && bank == null) bank = SoundBank.acquire(appContext, resourceId)
     }
 
     fun motion(speedDpPerSecond: Float, maxVolume: Float, seconds: Float) {
@@ -108,22 +107,22 @@ internal class PeelSoundPlayer(context: Context) {
         fade = null
     }
 
-    private class SoundBank private constructor(val pool: SoundPool) {
+    private class SoundBank private constructor(val pool: SoundPool, val resourceId: Int) {
         var sampleId = 0
         @Volatile var ready = false
         @Volatile private var released = false
         private var references = 0
 
         companion object {
-            private var shared: SoundBank? = null
+            private val shared = mutableMapOf<Int, SoundBank>()
 
-            fun acquire(context: Context): SoundBank? {
-                val bank = shared ?: create(context) ?: return null
+            fun acquire(context: Context, resourceId: Int): SoundBank? {
+                val bank = shared[resourceId] ?: create(context, resourceId) ?: return null
                 bank.references++
                 return bank
             }
 
-            private fun create(context: Context): SoundBank? {
+            private fun create(context: Context, resourceId: Int): SoundBank? {
                 val pool = try {
                     SoundPool.Builder()
                         .setMaxStreams(2)
@@ -138,12 +137,12 @@ internal class PeelSoundPlayer(context: Context) {
                     return null
                 }
                 return try {
-                    SoundBank(pool).also { created ->
+                    SoundBank(pool, resourceId).also { created ->
                         pool.setOnLoadCompleteListener { _, sample, status ->
                             if (!created.released && sample == created.sampleId) created.ready = status == 0
                         }
-                        created.sampleId = pool.load(context, R.raw.peel_rustle, 1)
-                        shared = created
+                        created.sampleId = pool.load(context, resourceId, 1)
+                        shared[resourceId] = created
                     }
                 } catch (_: RuntimeException) {
                     pool.release()
@@ -157,7 +156,7 @@ internal class PeelSoundPlayer(context: Context) {
                     bank.released = true
                     bank.ready = false
                     bank.pool.release()
-                    if (shared === bank) shared = null
+                    if (shared[bank.resourceId] === bank) shared.remove(bank.resourceId)
                 }
             }
         }

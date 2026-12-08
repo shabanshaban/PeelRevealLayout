@@ -7,5 +7,6 @@
         <attr name="peelAccentColor" format="color" />
         <attr name="peelSoundEnabled" format="boolean" />
         <attr name="peelSoundVolume" format="float" />
+        <attr name="peelSoundRes" format="reference" />
     </declare-styleable>
 </resources>

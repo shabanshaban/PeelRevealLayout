@@ -88,6 +88,13 @@ class PeelRevealLayout @JvmOverloads constructor(
     var soundVolume = 0.35f
         set(value) { field = if (value.isFinite()) value.coerceIn(0f, 1f) else 0.35f }
 
+    /** A short looping res/raw effect. Zero restores the bundled default. */
+    var soundResource: Int = R.raw.peel_rustle
+        set(value) {
+            field = if (value != 0) value else R.raw.peel_rustle
+            updateSoundAvailability()
+        }
+
     var label: String
         get() = film.label
         set(value) {
@@ -119,6 +126,7 @@ class PeelRevealLayout @JvmOverloads constructor(
             coverVisible = values.getBoolean(R.styleable.PeelRevealLayout_peelCoverVisible, true)
             soundEnabled = values.getBoolean(R.styleable.PeelRevealLayout_peelSoundEnabled, false)
             soundVolume = values.getFloat(R.styleable.PeelRevealLayout_peelSoundVolume, 0.35f)
+            soundResource = values.getResourceId(R.styleable.PeelRevealLayout_peelSoundRes, R.raw.peel_rustle)
             initialLabel = values.getString(R.styleable.PeelRevealLayout_peelLabel)
                 ?: context.getString(R.string.peel_new_feature_label)
             accent = values.getColor(
@@ -402,8 +410,11 @@ class PeelRevealLayout @JvmOverloads constructor(
     }
 
     private fun updateSoundAvailability() {
-        peelSound.setActive(soundEnabled && isSoundEffectsEnabled && coverVisible &&
-            isAttachedToWindow && isShown && hasVisibleContent())
+        peelSound.setActive(
+            soundEnabled && isSoundEffectsEnabled && coverVisible &&
+                isAttachedToWindow && isShown && hasVisibleContent(),
+            soundResource,
+        )
     }
 
     private fun completeReveal() {

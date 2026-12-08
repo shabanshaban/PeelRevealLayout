@@ -126,10 +126,11 @@ cover.cornerRadius = 16f * resources.displayMetrics.density // pixels; negative 
 cover.accentColor = myAccentColor
 cover.soundEnabled = true             // opt-in; disabled by default
 cover.soundVolume = 0.35f              // maximum, 0..1; movement controls the actual level
+cover.soundResource = R.raw.my_wrapper // optional app asset; 0 restores the bundled effect
 ```
 
 XML attributes: `peelCoverVisible`, `peelLabel`, `peelCornerRadius`, `peelAccentColor`,
-`peelSoundEnabled` and `peelSoundVolume`.
+`peelSoundEnabled`, `peelSoundVolume` and `peelSoundRes`.
 Short drag/cancel returns the film without recording it as seen. Completed peel
 or tap removes only the film; the next tap performs the child's original action.
 The component respects disabled system animations and system haptic settings.
@@ -143,9 +144,9 @@ are retained. Reduced system animation settings use direct finger tracking and
 instant completion/return.
 
 Sound is opt-in. Set `app:peelSoundEnabled="true"` on a wrapper or use the property
-above. The sample has a sound toggle. A single shared native `SoundPool` preloads
-the small mono asset for attached, visible, enabled covers; it is released after
-the last cover stops needing it. No permission, audio-focus request, network
+above. The sample has a sound toggle. A shared native `SoundPool` per raw resource preloads
+the small mono asset for attached, visible, enabled covers; each pool is released
+after the last cover using that resource stops needing it. No permission, audio-focus request, network
 download or media-player dependency is introduced. Effect loudness follows system
 UI-effect volume and is suppressed in silent/vibrate modes. `android:soundEffectsEnabled`
 is also respected.
@@ -169,3 +170,12 @@ verify those runtime properties.
 
 Interaction inspiration: [Peel-off Save Button](https://github.com/graceful1372/playful-ui/tree/master/05-peel-save-button).
 Third-party tooling notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+To use your own recording, place a short, seamless loop in your app's `res/raw`
+and set `app:peelSoundRes="@raw/my_wrapper"` (or `soundResource` in Kotlin).
+Use a small decoded sample suitable for SoundPool; mono PCM16 at 24 kHz keeps a
+5-second loop around 240 KB, below its per-sample decoded limit. Changing the
+resource stops and releases the previous effect before preparing the replacement.
+The new resource retains the same movement, volume, silent-mode and lifecycle
+behavior. Keep any required sound license/attribution in the consuming app; the
+public library only distributes its original generated default.
