@@ -1,0 +1,122 @@
+# PeelRevealLayout
+
+[راهنمای فارسی](README.fa.md)
+
+A reusable **native Android XML/View** protective-film overlay for introducing new
+features. Wrap a button, ImageView, TextView or nested layout; the user peels the
+film away before using the existing item action.
+
+## Features
+
+- Finger-following fold, crease highlight, translucent sheen and a pull tab.
+- Smooth return on an incomplete drag; eased completion on release or flick.
+- Ordinary tap, keyboard and accessibility alternatives to dragging.
+- Once-per-account and once-per-feature local persistence.
+- Cancellation when hidden/detached, recycled-view rebinding and saved view state.
+- Physical right-to-left peel with either RTL or LTR content.
+- Theme accent, configurable radius/label/typeface and English/Persian strings.
+- No Compose, AndroidX, Material, image-loading or animation-library dependency.
+
+## Project
+
+| Module | Purpose |
+| --- | --- |
+| `peelreveal` | Reusable Android library, package `io.github.shabanshaban.peelreveal` |
+| `sample` | Button, square image and square text demos; account A/B and per-account reset |
+
+Open the root project in Android Studio and run **sample**. Requirements: Android
+SDK 36, a JDK 17+ runtime, and an Android 7.0+ device (API 24). The pinned build
+uses AGP 8.13.2, Kotlin 2.2.21 and the checksum-verified Gradle 8.14.8 wrapper.
+
+```bash
+./gradlew :sample:assembleDebug
+./gradlew :peelreveal:assembleRelease
+```
+
+On Windows, use `gradlew.bat` instead of `./gradlew`.
+
+## Add to another app
+
+Copy the `peelreveal` module into the app project. Include it in `settings.gradle.kts`:
+
+```kotlin
+include(":peelreveal")
+```
+
+Then add `implementation(project(":peelreveal"))` to the app module. This repository
+does not claim to publish a Maven Central/JitPack artifact.
+
+## Wrap any view
+
+```xml
+<io.github.shabanshaban.peelreveal.PeelRevealLayout
+    android:id="@+id/newFeatureCover"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:peelCornerRadius="28dp">
+
+    <Button
+        android:id="@+id/originalButton"
+        android:layout_width="200dp"
+        android:layout_height="56dp"
+        android:text="@string/start_lesson" />
+</io.github.shabanshaban.peelreveal.PeelRevealLayout>
+```
+
+Put parent constraints, margins and layout dimensions on the wrapper. Keep the
+content ID and its existing click listener. An ImageView or TextView works the
+same way; the sample contains all three examples. A single child's round-rect
+outline is followed automatically, including background insets; set an explicit
+radius for shapes without a usable outline. The film never reshapes the content.
+Give very small targets a 48dp wrapper touch area and center the child inside it.
+Hide the wrapper together with content that becomes GONE.
+
+## Remember per account and feature
+
+```kotlin
+cover.bindFeature(
+    featureKey = "audio_book_entry_v1",
+    accountKey = user.id.toString(),
+)
+cover.onRevealed = { /* optional analytics, not the item's actual action */ }
+originalButton.setOnClickListener { openAudioBook() }
+```
+
+The built-in store uses application SharedPreferences. You can provide a
+`PeelFeatureStore` implementation or `SharedPreferencesPeelFeatureStore` backed
+by your existing preferences. Use a stable key per feature/item, such as
+`"new_book_${book.id}_v1"`. Include the learning language in the key if needed.
+Changing `v1` to `v2` deliberately introduces an updated feature again.
+
+Bind on every item/account change, including every RecyclerView bind. Pass
+`isNew = false` for old items. For guests, either use an explicit guest account
+scope or `clearFeatureBinding()` for temporary display without persistence.
+Clearing app data/reinstalling removes locally remembered state.
+
+## Control and customization
+
+```kotlin
+cover.reveal()                         // animate, remember, then call onRevealed
+cover.reveal(animate = false)
+cover.setCoverVisible(false)           // presentation only; no seen flag/callback
+cover.clearFeatureBinding(showCover = true)
+cover.label = "New"
+cover.labelTypeface = myTypeface
+cover.cornerRadius = 16f * resources.displayMetrics.density // pixels; negative = auto
+cover.accentColor = myAccentColor
+```
+
+XML attributes: `peelCoverVisible`, `peelLabel`, `peelCornerRadius`, `peelAccentColor`.
+Short drag/cancel returns the film without recording it as seen. Completed peel
+or tap removes only the film; the next tap performs the child's original action.
+The component respects disabled system animations and system haptic settings.
+
+## Validation status
+
+Source/resource structure, XML and wrapper checksums were inspected. Building in
+the preparation environment was blocked by the Gradle distribution network
+download before compilation. Device behavior still needs a sample-app run.
+No compiled APK or successful build is claimed here.
+
+Interaction inspiration: [Peel-off Save Button](https://github.com/graceful1372/playful-ui/tree/master/05-peel-save-button).
+Third-party tooling notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
