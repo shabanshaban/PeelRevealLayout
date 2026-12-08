@@ -7,6 +7,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Switch
 import android.widget.Toast
 import io.github.shabanshaban.peelreveal.PeelRevealLayout
 import io.github.shabanshaban.peelreveal.SharedPreferencesPeelFeatureStore
@@ -27,6 +28,13 @@ class MainActivity : Activity() {
             findViewById(R.id.imageCover),
             findViewById(R.id.textCover),
         )
+        findViewById<Switch>(R.id.soundToggle).apply {
+            isChecked = savedInstanceState?.getBoolean("peel_sound_enabled") ?: true
+            covers.forEach { it.soundEnabled = isChecked }
+            setOnCheckedChangeListener { _, enabled ->
+                covers.forEach { it.soundEnabled = enabled }
+            }
+        }
         findViewById<Button>(R.id.switchAccount).setOnClickListener {
             accountKey = if (accountKey == "demo_account_a") "demo_account_b" else "demo_account_a"
             bindCovers()
@@ -79,6 +87,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("account_key", accountKey)
+        outState.putBoolean("peel_sound_enabled", findViewById<Switch>(R.id.soundToggle).isChecked)
         super.onSaveInstanceState(outState)
     }
 }

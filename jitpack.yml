@@ -1,4 +1,4 @@
 jdk:
   - openjdk17
 install:
-  - ./gradlew :peelreveal:publishReleasePublicationToMavenLocal --no-daemon
+  - ./gradlew :sample:assembleDebug :peelreveal:publishReleasePublicationToMavenLocal --no-daemon

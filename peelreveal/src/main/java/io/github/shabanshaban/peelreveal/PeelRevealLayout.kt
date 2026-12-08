@@ -1,8 +1,5 @@
 package io.github.shabanshaban.peelreveal
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -14,6 +11,7 @@ import android.os.Parcel
 import android.os.Parcelable
 import android.provider.Settings
 import android.util.AttributeSet
+import android.view.Choreographer
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -21,11 +19,10 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * A peelable "New" film over ordinary XML/View content. Wrap a button, image, text or
@@ -53,7 +50,15 @@ class PeelRevealLayout @JvmOverloads constructor(
     private val defaultStore: PeelFeatureStore by lazy(LazyThreadSafetyMode.NONE) {
         SharedPreferencesPeelFeatureStore(context)
     }
-    private var animator: ValueAnimator? = null
+    private val spring = PeelSpring()
+    private val peelSound = PeelSoundPlayer(context)
+    private val motionFrame = Choreographer.FrameCallback { advanceMotion(it) }
+    private val soundIdleTask = Runnable { peelSound.fadeOut() }
+    private var frameScheduled = false
+    private var lastFrameTimeNanos = 0L
+    private var targetProgress = 0f
+    private var isSettling = false
+    private var motionSoundAllowed = false
     private var isCompleting = false
     private var isDragging = false
     private var gestureHandedToParent = false
@@ -61,6 +66,7 @@ class PeelRevealLayout @JvmOverloads constructor(
     private var downX = 0f
     private var downY = 0f
     private var lastX = 0f
+    private var lastDragEventTime = 0L
     private var velocityTracker: VelocityTracker? = null
 
     private val film: PeelFilmDrawable
@@ -70,6 +76,17 @@ class PeelRevealLayout @JvmOverloads constructor(
 
     /** Invoked once after an actual reveal completes, never merely by binding/restoring. */
     var onRevealed: (() -> Unit)? = null
+
+    /** Opt-in UI rustle. Uses system-effect volume and never requests media audio focus. */
+    var soundEnabled = false
+        set(value) {
+            field = value
+            updateSoundAvailability()
+        }
+
+    /** Maximum effect volume, from 0 to 1; motion velocity controls the level below it. */
+    var soundVolume = 0.35f
+        set(value) { field = if (value.isFinite()) value.coerceIn(0f, 1f) else 0.35f }
 
     var label: String
         get() = film.label
@@ -100,6 +117,8 @@ class PeelRevealLayout @JvmOverloads constructor(
         try {
             explicitCornerRadius = values.getDimension(R.styleable.PeelRevealLayout_peelCornerRadius, -1f)
             coverVisible = values.getBoolean(R.styleable.PeelRevealLayout_peelCoverVisible, true)
+            soundEnabled = values.getBoolean(R.styleable.PeelRevealLayout_peelSoundEnabled, false)
+            soundVolume = values.getFloat(R.styleable.PeelRevealLayout_peelSoundVolume, 0.35f)
             initialLabel = values.getString(R.styleable.PeelRevealLayout_peelLabel)
                 ?: context.getString(R.string.peel_new_feature_label)
             accent = values.getColor(
@@ -144,8 +163,11 @@ class PeelRevealLayout @JvmOverloads constructor(
         cancelAnimation()
         resetTouch()
         coverVisible = visible
+        spring.snapTo(0f)
+        targetProgress = 0f
         film.progress = 0f
         applyAccessibilityState()
+        updateSoundAvailability()
         invalidate()
     }
 
@@ -158,6 +180,7 @@ class PeelRevealLayout @JvmOverloads constructor(
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         updateFilmBounds()
+        updateSoundAvailability()
     }
 
     private fun updateFilmBounds() {
@@ -211,10 +234,13 @@ class PeelRevealLayout @JvmOverloads constructor(
                 if (!hitFilm(event.x, event.y)) return false
                 cancelAnimation()
                 resetTouch()
+                spring.snapTo(film.progress)
+                targetProgress = film.progress
                 activePointerId = event.getPointerId(0)
                 downX = event.x
                 lastX = event.x
                 downY = event.y
+                lastDragEventTime = event.eventTime
                 velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
                 isPressed = true
                 // Decide the axis ourselves before a horizontal RecyclerView/ViewPager intercepts.
@@ -224,7 +250,7 @@ class PeelRevealLayout @JvmOverloads constructor(
                 velocityTracker?.addMovement(event)
                 val index = event.findPointerIndex(activePointerId)
                 if (index < 0) {
-                    finishGesture(reveal = false)
+                    finishGesture(reveal = false, withSound = false)
                     return true
                 }
                 val x = event.getX(index)
@@ -233,7 +259,7 @@ class PeelRevealLayout @JvmOverloads constructor(
                 val isVerticalScroll = abs(dy) > touchSlop && abs(dy) > abs(dx)
                 val isOppositeSwipe = dx > touchSlop && film.progress == 0f
                 if (!isDragging && (isVerticalScroll || isOppositeSwipe)) {
-                    finishGesture(reveal = false)
+                    finishGesture(reveal = false, withSound = false)
                     gestureHandedToParent = true
                     return true
                 }
@@ -245,9 +271,22 @@ class PeelRevealLayout @JvmOverloads constructor(
                     lastX = downX + if (dx < 0f) -touchSlop else touchSlop
                 }
                 if (isDragging && filmBounds.width() > 0) {
-                    film.progress -= (x - lastX) / (2f * filmBounds.width())
+                    val seconds = ((event.eventTime - lastDragEventTime).coerceIn(1L, 50L)) / 1000f
+                    targetProgress = (targetProgress - (x - lastX) / (2f * filmBounds.width())).coerceIn(0f, 1f)
                     lastX = x
-                    if (film.progress >= AUTO_REVEAL_THRESHOLD) finishGesture(reveal = true)
+                    lastDragEventTime = event.eventTime
+                    motionSoundAllowed = true
+                    if (animationsEnabled()) {
+                        requestMotionFrame()
+                    } else {
+                        val distance = abs(targetProgress - film.progress)
+                        spring.snapTo(targetProgress)
+                        film.progress = targetProgress
+                        updateMotionSound(distance / seconds, seconds)
+                        removeCallbacks(soundIdleTask)
+                        postDelayed(soundIdleTask, 80L)
+                    }
+                    if (targetProgress >= AUTO_REVEAL_THRESHOLD) finishGesture(reveal = true)
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> {
@@ -258,6 +297,7 @@ class PeelRevealLayout @JvmOverloads constructor(
                     downX = event.getX(nextIndex)
                     lastX = downX
                     downY = event.getY(nextIndex)
+                    lastDragEventTime = event.eventTime
                 }
             }
             MotionEvent.ACTION_UP -> {
@@ -269,11 +309,11 @@ class PeelRevealLayout @JvmOverloads constructor(
                     resetTouch()
                     performClick()
                 } else {
-                    val isFling = film.progress >= MIN_FLING_PROGRESS && velocity < -900f * density
-                    finishGesture(reveal = film.progress >= RELEASE_THRESHOLD || isFling)
+                    val isFling = targetProgress >= MIN_FLING_PROGRESS && velocity < -900f * density
+                    finishGesture(reveal = targetProgress >= RELEASE_THRESHOLD || isFling)
                 }
             }
-            MotionEvent.ACTION_CANCEL -> finishGesture(reveal = false)
+            MotionEvent.ACTION_CANCEL -> finishGesture(reveal = false, withSound = false)
         }
         return true
     }
@@ -295,35 +335,75 @@ class PeelRevealLayout @JvmOverloads constructor(
         return true
     }
 
-    private fun finishGesture(reveal: Boolean, animate: Boolean = true) {
-        cancelAnimation()
+    private fun finishGesture(reveal: Boolean, animate: Boolean = true, withSound: Boolean = true) {
+        cancelAnimation(stopSound = false)
         resetTouch()
+        motionSoundAllowed = withSound
+        if (!withSound) peelSound.stop()
         if (!coverVisible) return
-        if (!animate || !animationsEnabled()) {
-            if (reveal) completeReveal() else film.progress = 0f
+        val target = if (reveal) 1f else 0f
+        targetProgress = target
+        if (!animate || !animationsEnabled() || !isAttachedToWindow) {
+            spring.snapTo(target)
+            film.progress = target
+            peelSound.stop()
+            if (reveal) completeReveal()
             return
         }
-        val target = if (reveal) 1f else 0f
-        if (film.progress == target) {
+        if (spring.isAtRest(target, 0.0005f)) {
+            spring.snapTo(target)
+            film.progress = target
+            peelSound.fadeOut()
             if (reveal) completeReveal()
             return
         }
         isCompleting = reveal
-        val startProgress = film.progress
-        animator = ValueAnimator.ofFloat(startProgress, target).apply {
-            duration = if (reveal) (240 + 160 * (1f - startProgress)).toLong() else 320L
-            interpolator = if (reveal) REVEAL_EASING else RETURN_SPRING
-            addUpdateListener { film.progress = it.animatedValue as Float }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator !== animation) return
-                    animator = null
-                    isCompleting = false
-                    if (reveal) completeReveal()
-                }
-            })
-            start()
+        isSettling = true
+        requestMotionFrame()
+    }
+
+    private fun requestMotionFrame() {
+        if (frameScheduled) return
+        frameScheduled = true
+        Choreographer.getInstance().postFrameCallback(motionFrame)
+    }
+
+    private fun advanceMotion(frameTimeNanos: Long) {
+        frameScheduled = false
+        if (!coverVisible || (!isDragging && !isSettling)) return
+        val seconds = if (lastFrameTimeNanos == 0L) 1f / 60f else
+            ((frameTimeNanos - lastFrameTimeNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+        lastFrameTimeNanos = frameTimeNanos
+        // Follow promptly under the finger; retain velocity in the softer release/return spring.
+        spring.advance(targetProgress, seconds, if (isDragging) 42f else 24f)
+        film.progress = spring.position
+        updateMotionSound(abs(spring.velocity), seconds)
+        val tolerance = min(0.001f, 0.25f / filmBounds.width().coerceAtLeast(1))
+        if (spring.isAtRest(targetProgress, tolerance)) {
+            val reveal = isCompleting
+            spring.snapTo(targetProgress)
+            film.progress = targetProgress
+            isSettling = false
+            isCompleting = false
+            lastFrameTimeNanos = 0L
+            peelSound.fadeOut()
+            if (reveal) completeReveal()
+        } else {
+            requestMotionFrame()
         }
+    }
+
+    private fun updateMotionSound(speed: Float, seconds: Float) {
+        if (motionSoundAllowed && soundEnabled && isSoundEffectsEnabled) {
+            peelSound.motion(speed * 2f * filmBounds.width() / density, soundVolume, seconds)
+        } else {
+            peelSound.stop()
+        }
+    }
+
+    private fun updateSoundAvailability() {
+        peelSound.setActive(soundEnabled && isSoundEffectsEnabled && coverVisible &&
+            isAttachedToWindow && isShown && hasVisibleContent())
     }
 
     private fun completeReveal() {
@@ -331,7 +411,10 @@ class PeelRevealLayout @JvmOverloads constructor(
         val wasAccessibilityFocused = isAccessibilityFocused
         val wasKeyboardFocused = isFocused
         coverVisible = false
+        spring.snapTo(1f)
         film.progress = 1f
+        peelSound.stop()
+        updateSoundAvailability()
         binding?.let { it.store.markRevealed(it.accountKey, it.featureKey) }
         applyAccessibilityState()
         invalidate()
@@ -408,17 +491,17 @@ class PeelRevealLayout @JvmOverloads constructor(
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
 
-    private fun cancelAnimation() {
-        animator?.let {
-            it.removeAllUpdateListeners()
-            it.removeAllListeners()
-            it.cancel()
-        }
-        animator = null
+    private fun cancelAnimation(stopSound: Boolean = true) {
+        if (frameScheduled) Choreographer.getInstance().removeFrameCallback(motionFrame)
+        frameScheduled = false
+        lastFrameTimeNanos = 0L
+        isSettling = false
         isCompleting = false
+        if (stopSound) peelSound.stop()
     }
 
     private fun resetTouch() {
+        removeCallbacks(soundIdleTask)
         isDragging = false
         gestureHandedToParent = false
         isPressed = false
@@ -428,10 +511,17 @@ class PeelRevealLayout @JvmOverloads constructor(
         parent?.requestDisallowInterceptTouchEvent(false)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateSoundAvailability()
+    }
+
     override fun onDetachedFromWindow() {
         cancelAnimation()
         resetTouch()
         if (coverVisible) film.progress = 0f
+        spring.snapTo(film.progress)
+        peelSound.setActive(false)
         super.onDetachedFromWindow()
     }
 
@@ -441,7 +531,9 @@ class PeelRevealLayout @JvmOverloads constructor(
             cancelAnimation()
             resetTouch()
             if (coverVisible) film.progress = 0f
+            spring.snapTo(film.progress)
         }
+        updateSoundAvailability()
     }
 
     override fun onSaveInstanceState(): Parcelable = SavedState(super.onSaveInstanceState()).apply {
@@ -508,11 +600,5 @@ class PeelRevealLayout @JvmOverloads constructor(
         const val RELEASE_THRESHOLD = 0.425f
         const val AUTO_REVEAL_THRESHOLD = 0.875f
         const val MIN_FLING_PROGRESS = 0.08f
-        val REVEAL_EASING = PathInterpolator(0.22f, 1f, 0.36f, 1f)
-        val RETURN_SPRING = TimeInterpolator { fraction ->
-            // Critically damped spring, normalized to land exactly at rest without a hard snap.
-            val time = fraction.toDouble()
-            ((1.0 - (1.0 + 7.0 * time) * exp(-7.0 * time)) / (1.0 - 8.0 * exp(-7.0))).toFloat()
-        }
     }
 }

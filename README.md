@@ -8,8 +8,9 @@ film away before using the existing item action.
 
 ## Features
 
-- Finger-following fold, crease highlight, translucent sheen and a pull tab.
-- Smooth return on an incomplete drag; eased completion on release or flick.
+- Frame-paced spring tracking, a lifted fold, crease highlight, sheen and a pull tab.
+- Continuous spring velocity between dragging, returning and completing a reveal.
+- Optional motion-synchronized peeling sound with soft attack/release and speed-based texture.
 - Ordinary tap, keyboard and accessibility alternatives to dragging.
 - Once-per-account and once-per-feature local persistence.
 - Cancellation when hidden/detached, recycled-view rebinding and saved view state.
@@ -123,12 +124,38 @@ cover.label = "New"
 cover.labelTypeface = myTypeface
 cover.cornerRadius = 16f * resources.displayMetrics.density // pixels; negative = auto
 cover.accentColor = myAccentColor
+cover.soundEnabled = true             // opt-in; disabled by default
+cover.soundVolume = 0.35f              // maximum, 0..1; movement controls the actual level
 ```
 
-XML attributes: `peelCoverVisible`, `peelLabel`, `peelCornerRadius`, `peelAccentColor`.
+XML attributes: `peelCoverVisible`, `peelLabel`, `peelCornerRadius`, `peelAccentColor`,
+`peelSoundEnabled` and `peelSoundVolume`.
 Short drag/cancel returns the film without recording it as seen. Completed peel
 or tap removes only the film; the next tap performs the child's original action.
 The component respects disabled system animations and system haptic settings.
+
+## Motion and sound
+
+Finger motion drives an analytic critically damped spring, rather than resetting
+an easing animation for each touch event. Releasing retains the current velocity;
+short drags return gently. Existing reveal thresholds and parent-scroll arbitration
+are retained. Reduced system animation settings use direct finger tracking and
+instant completion/return.
+
+Sound is opt-in. Set `app:peelSoundEnabled="true"` on a wrapper or use the property
+above. The sample has a sound toggle. A single shared native `SoundPool` preloads
+the small mono asset for attached, visible, enabled covers; it is released after
+the last cover stops needing it. No permission, audio-focus request, network
+download or media-player dependency is introduced. Effect loudness follows system
+UI-effect volume and is suppressed in silent/vibrate modes. `android:soundEffectsEnabled`
+is also respected.
+
+The rustle follows actual visual motion, with speed-dependent level and playback
+rate. Pausing motion fades it out; rebind, hide, detach and completion stop it.
+An asynchronous sample load never starts playback on its own. The bundled
+`peel_rustle.wav` is an original synthesized film-friction/crackle texture, not a
+recording. Reproduce it with `python tools/generate_peel_rustle.py` (standard library
+only). Audition it on the target device before choosing a production volume.
 
 ## Validation status
 

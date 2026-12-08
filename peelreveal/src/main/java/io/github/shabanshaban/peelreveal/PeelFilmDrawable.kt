@@ -190,7 +190,8 @@ internal class PeelFilmDrawable(
 
     override fun draw(canvas: Canvas) {
         if (filmWidth <= 0f || filmHeight <= 0f || progress >= 1f) return
-        val opacity = (1f - ((progress - 0.82f) / 0.18f).coerceIn(0f, 1f)) * drawableAlpha
+        val fade = ((progress - 0.82f) / 0.18f).coerceIn(0f, 1f)
+        val opacity = (1f - fade * fade * (3f - 2f * fade)) * drawableAlpha
         if (opacity <= 0f) return
         val outerSave = canvas.save()
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
@@ -198,6 +199,8 @@ internal class PeelFilmDrawable(
         val foldX = filmWidth * (1f - progress)
         val flapLeft = filmWidth * (1f - 2f * progress)
         val flapWidth = foldX - flapLeft
+        val lift = sin(progress * PI).toFloat()
+        shadowPaint.alpha = (22f + 24f * lift).toInt()
 
         val adheredSave = canvas.save()
         canvas.clipPath(filmPath)
@@ -208,7 +211,7 @@ internal class PeelFilmDrawable(
         canvas.restoreToCount(adheredSave)
 
         if (flapWidth > dp(1f)) {
-            val curl = sin(progress * PI).toFloat() * dp(3f)
+            val curl = lift * min(dp(8f), filmHeight * 0.08f)
             flapRect.set(flapLeft, -curl, foldX, filmHeight + curl)
             val leftRadius = min(radius, flapWidth / 2f)
             val creaseRadius = min(dp(4f), flapWidth / 2f)
@@ -223,7 +226,7 @@ internal class PeelFilmDrawable(
             flapPath.reset()
             flapPath.addRoundRect(flapRect, flapRadii, Path.Direction.CW)
             shadowRect.set(flapRect)
-            shadowRect.offset(-dp(2f), dp(4f))
+            shadowRect.offset(-dp(2f) - curl * 0.3f, dp(2f) + curl * 0.65f)
             canvas.drawRoundRect(shadowRect, leftRadius, leftRadius, shadowPaint)
             flapMatrix.setScale(flapWidth, 1f)
             flapMatrix.postTranslate(flapLeft, 0f)
@@ -231,7 +234,7 @@ internal class PeelFilmDrawable(
             val flapSave = canvas.save()
             canvas.clipPath(flapPath)
             canvas.drawRect(flapRect, flapPaint)
-            val creaseWidth = min(dp(8f), flapWidth)
+            val creaseWidth = min(dp(6f) + curl, flapWidth)
             creaseMatrix.setScale(creaseWidth, 1f)
             creaseMatrix.postTranslate(foldX - creaseWidth, 0f)
             creasePaint.shader?.setLocalMatrix(creaseMatrix)

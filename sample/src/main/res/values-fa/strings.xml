@@ -4,6 +4,7 @@
     <string name="demo_hint">روکش را به چپ بکشید یا لمس کنید. بعد، خود آیتم را برای اجرای کار اصلی لمس کنید. با بستن برنامه، روکش های باز شده برنمی گردند.</string>
     <string name="current_account">حساب آزمایشی: %1$s</string>
     <string name="switch_account">تعویض حساب A / B</string>
+    <string name="peel_sound_toggle">صدای باز کردن روکش</string>
     <string name="reset_demo">نمایش دوباره این سه روکش برای همین حساب</string>
     <string name="button_example">دکمه</string>
     <string name="image_example">تصویر</string>

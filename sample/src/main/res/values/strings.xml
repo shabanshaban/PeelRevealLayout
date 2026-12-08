@@ -4,6 +4,7 @@
     <string name="demo_hint">Pull a film to the left, or tap it. Then tap the revealed item to use its original action. Closing the app keeps completed reveals.</string>
     <string name="current_account">Demo account: %1$s</string>
     <string name="switch_account">Switch account A / B</string>
+    <string name="peel_sound_toggle">Peeling sound</string>
     <string name="reset_demo">Reset these three films for this account</string>
     <string name="button_example">Button</string>
     <string name="image_example">ImageView</string>
