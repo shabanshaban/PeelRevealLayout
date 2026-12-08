@@ -40,14 +40,14 @@ On Windows, use `gradlew.bat` instead of `./gradlew`.
 ### JitPack
 
 The repository includes Maven publishing configuration and `jitpack.yml` for
-Java 17. Use an immutable release tag or commit hash in place of `VERSION`:
+Java 17. The following immutable source revision has a successful JitPack AAR build:
 
 ```kotlin
 // settings.gradle.kts, inside dependencyResolutionManagement.repositories
 maven { url = uri("https://jitpack.io") }
 
 // App module dependencies
-implementation("com.github.shabanshaban.PeelRevealLayout:peelreveal:VERSION")
+implementation("com.github.shabanshaban:PeelRevealLayout:1fded50676")
 ```
 
 JitPack builds the selected source revision on first request. Verify the build
@@ -132,10 +132,11 @@ The component respects disabled system animations and system haptic settings.
 
 ## Validation status
 
-Source/resource structure, XML and wrapper checksums were inspected. Building in
-the preparation environment was blocked by the Gradle distribution network
-download before compilation. Device behavior still needs a sample-app run.
-No compiled APK or successful build is claimed here.
+The release AAR for source revision `1fded50676` compiled and published successfully
+on [JitPack](https://jitpack.io/#shabanshaban/PeelRevealLayout/1fded50676).
+Source/resource structure, XML and wrapper checksums were inspected. The local
+preparation environment could not download Gradle. The sample APK and device
+interaction have not been verified yet.
 
 Interaction inspiration: [Peel-off Save Button](https://github.com/graceful1372/playful-ui/tree/master/05-peel-save-button).
 Third-party tooling notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
