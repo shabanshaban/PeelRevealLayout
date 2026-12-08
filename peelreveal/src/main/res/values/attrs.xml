@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="PeelRevealLayout">
+        <attr name="peelCoverVisible" format="boolean" />
+        <attr name="peelLabel" format="string" />
+        <attr name="peelCornerRadius" format="dimension" />
+        <attr name="peelAccentColor" format="color" />
+    </declare-styleable>
+</resources>

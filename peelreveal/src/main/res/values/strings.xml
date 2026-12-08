@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peel_new_feature_label">New</string>
+    <string name="peel_new_feature_hint">New feature. Swipe left or tap to remove the protective film.</string>
+    <string name="peel_new_feature_action">Reveal new feature</string>
+    <string name="peel_new_feature_revealed">New feature revealed. You can now use it.</string>
+</resources>

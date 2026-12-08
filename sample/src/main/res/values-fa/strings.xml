@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">روکش جدید</string>
+    <string name="demo_hint">روکش را به چپ بکشید یا لمس کنید. بعد، خود آیتم را برای اجرای کار اصلی لمس کنید. با بستن برنامه، روکش های باز شده برنمی گردند.</string>
+    <string name="current_account">حساب آزمایشی: %1$s</string>
+    <string name="switch_account">تعویض حساب A / B</string>
+    <string name="reset_demo">نمایش دوباره این سه روکش برای همین حساب</string>
+    <string name="button_example">دکمه</string>
+    <string name="image_example">تصویر</string>
+    <string name="text_example">متن مربعی</string>
+    <string name="start_lesson">شروع درس</string>
+    <string name="word_of_day">واژه روز</string>
+    <string name="image_description">تصویر جدید منظره</string>
+    <string name="original_action">عملکرد اصلی آیتم اجرا شد.</string>
+</resources>

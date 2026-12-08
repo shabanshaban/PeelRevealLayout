@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peel_new_feature_label">جدید</string>
+    <string name="peel_new_feature_hint">قابلیت جدید. روکش را به چپ بکشید یا برای برداشتن آن لمس کنید.</string>
+    <string name="peel_new_feature_action">نمایش قابلیت جدید</string>
+    <string name="peel_new_feature_revealed">روکش برداشته شد. حالا می توانید از این قابلیت استفاده کنید.</string>
+</resources>

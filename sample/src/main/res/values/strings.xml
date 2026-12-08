@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PeelRevealLayout</string>
+    <string name="demo_hint">Pull a film to the left, or tap it. Then tap the revealed item to use its original action. Closing the app keeps completed reveals.</string>
+    <string name="current_account">Demo account: %1$s</string>
+    <string name="switch_account">Switch account A / B</string>
+    <string name="reset_demo">Reset these three films for this account</string>
+    <string name="button_example">Button</string>
+    <string name="image_example">ImageView</string>
+    <string name="text_example">Square TextView</string>
+    <string name="start_lesson">Start lesson</string>
+    <string name="word_of_day">Word of the day</string>
+    <string name="image_description">New landscape illustration</string>
+    <string name="original_action">The original item action was clicked.</string>
+</resources>
