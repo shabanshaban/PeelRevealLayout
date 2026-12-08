@@ -18,6 +18,21 @@ A و B را ببینی. دکمه بازنشانی، فقط همین سه نمو�
 
 ## استفاده در اپ دیگر
 
+برای گرفتن کتابخانه از Gradle، مخزن JitPack را به فهرست مخزن های پروژه اضافه کن:
+
+```kotlin
+maven { url = uri("https://jitpack.io") }
+```
+
+سپس در وابستگی های ماژول اپ، به جای `VERSION` یک تگ یا شناسه کامیت ثابت بگذار:
+
+```kotlin
+implementation("com.github.shabanshaban.PeelRevealLayout:peelreveal:VERSION")
+```
+
+قبل از استفاده در نسخه منتشر شده، موفق بودن ساخت همان نسخه در JitPack را بررسی کن.
+برای استفاده به صورت ماژول محلی، روش زیر هم قابل استفاده است.
+
 ماژول `peelreveal` را به پروژه اضافه کن و داخل `settings.gradle.kts` بنویس:
 
 ```kotlin

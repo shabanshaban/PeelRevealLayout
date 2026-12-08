@@ -37,14 +37,33 @@ On Windows, use `gradlew.bat` instead of `./gradlew`.
 
 ## Add to another app
 
+### JitPack
+
+The repository includes Maven publishing configuration and `jitpack.yml` for
+Java 17. Use an immutable release tag or commit hash in place of `VERSION`:
+
+```kotlin
+// settings.gradle.kts, inside dependencyResolutionManagement.repositories
+maven { url = uri("https://jitpack.io") }
+
+// App module dependencies
+implementation("com.github.shabanshaban.PeelRevealLayout:peelreveal:VERSION")
+```
+
+JitPack builds the selected source revision on first request. Verify the build
+status before pinning a version in a production application. Do not use a moving
+`main-SNAPSHOT` dependency for releases.
+
+### Local module
+
 Copy the `peelreveal` module into the app project. Include it in `settings.gradle.kts`:
 
 ```kotlin
 include(":peelreveal")
 ```
 
-Then add `implementation(project(":peelreveal"))` to the app module. This repository
-does not claim to publish a Maven Central/JitPack artifact.
+Then add `implementation(project(":peelreveal"))` to the app module. Maven Central
+publishing is not configured.
 
 ## Wrap any view
 
