@@ -48,7 +48,7 @@ Java 17. The following immutable source revision has a successful JitPack AAR bu
 maven { url = uri("https://jitpack.io") }
 
 // App module dependencies
-implementation("com.github.shabanshaban:PeelRevealLayout:5362742b79")
+implementation("com.github.shabanshaban:PeelRevealLayout:5e65ae572f")
 ```
 
 JitPack builds the selected source revision on first request. Verify the build
@@ -160,8 +160,8 @@ only). Audition it on the target device before choosing a production volume.
 
 ## Validation status
 
-The release AAR and the sample debug APK for source revision `5362742b79` compiled
-successfully on [JitPack](https://jitpack.io/#shabanshaban/PeelRevealLayout/5362742b79),
+The release AAR and the sample debug APK for source revision `5e65ae572f` compiled
+successfully on [JitPack](https://jitpack.io/#shabanshaban/PeelRevealLayout/5e65ae572f),
 and the AAR was published with exit code 0. Source/resource structure, XML, WAV
 format/levels and wrapper checksums were inspected. The local preparation
 environment could not download Gradle. Touch feel, audio playback and lifecycle
